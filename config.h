@@ -72,14 +72,21 @@ static const char mic[]         = "[ `amixer sget Capture | tail -n 1 | awk '{pr
 				                                      && printf \"`amixer sget Capture | tail -n 1 | awk '{print $5;}' | grep -Po '\\[\\K[^%]*'`%%\" \
 								                                         || printf 'Off'";
 
-static const char light[]       = "brightnessctl -P g";
+static const char light[]       = "printf '%d' \"$(( $(brightnessctl g 2>/dev/null) * 100 / $(brightnessctl m 2>/dev/null) ))\" 2>/dev/null";
+
+/* power profile plus the active refresh rate, e.g. "power-saver:120hz" */
+static const char powerprofile[] = "printf '%s:%shz' \"$(powerprofilesctl get 2>/dev/null)\" \
+                                    \"$(xrandr --current 2>/dev/null | awk '/[0-9]\\*/{for(i=2;i<=NF;i++) if($i ~ /\\*/){print int($i+0.5); exit}}')\"";
+
+static const char battery[]     = "cat /sys/class/power_supply/BAT*/capacity 2>/dev/null | head -n1";
 
 static const struct arg args[] = {
 	/* function format          argument */
-//        { cpu_perc, 	"[CPU  %s%%] ",  NULL 	                 },
-//	{ ram_perc, 		    "[RAM  %s%%] ", NULL    	 }, 
-//	{ run_command,  "[ %s%%] ", light 		         },
-//	{ run_command,  "[ %s ",    vol 			 },
-//	{ run_command,  " %s] ",    mic 			 },
-	{ datetime,     "%s ",        "%F %T" 		         }, 
+  { ram_perc,     "ram %s%%  ",   NULL         },
+  { run_command,  "jauda=%s  ",   powerprofile },
+  { run_command,  "spilgt %s%%  ",light        },
+  { run_command,  "skaļ %s",      vol          },
+  { run_command,  "/%s  ",        mic          },
+  { run_command,  "bat %s%%  ", battery      },
+  { datetime,     "%s ",          "%H:%M:%S"   },
 };
