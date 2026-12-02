@@ -64,29 +64,36 @@ static const char unknown_str[] = "n/a";
  * wifi_essid          WiFi ESSID                      interface name (wlan0)
  */
 
-static const char vol[]         = "[ `amixer sget Master | tail -n 1 | awk '{print $6;}'` == \"[on]\" ] \
-				                                      && printf \"`amixer sget Master | tail -n 1 | awk '{print $5;}' | grep -Po '\\[\\K[^%]*'`%%\" \
-								                                         || printf 'Off'";
 
-static const char mic[]         = "[ `amixer sget Capture | tail -n 1 | awk '{print $6;}'` == \"[on]\" ] \
-				                                      && printf \"`amixer sget Capture | tail -n 1 | awk '{print $5;}' | grep -Po '\\[\\K[^%]*'`%%\" \
-								                                         || printf 'Off'";
 
-static const char light[]       = "printf '%d' \"$(( $(brightnessctl g 2>/dev/null) * 100 / $(brightnessctl m 2>/dev/null) ))\" 2>/dev/null";
+/* power profile as a Nerd Font icon: rocket / scales / leaf */
+static const char powerprofile[] = "case \"$(powerprofilesctl get 2>/dev/null)\" in \
+                                    balanced) printf '󰗑';; performance) printf '󰑣';; power-saver) printf '󰌪';; esac";
 
-/* power profile plus the active refresh rate, e.g. "power-saver:120hz" */
-static const char powerprofile[] = "printf '%s:%shz' \"$(powerprofilesctl get 2>/dev/null)\" \
-                                    \"$(xrandr --current 2>/dev/null | awk '/[0-9]\\*/{for(i=2;i<=NF;i++) if($i ~ /\\*/){print int($i+0.5); exit}}')\"";
+/* icon for the default-route interface: wifi / ethernet / disconnected */
+static const char network[]     = "i=$(awk '$2 == \"00000000\" {print $1; exit}' /proc/net/route); \
+                                   if [ -z \"$i\" ]; then printf '󰖪'; elif [ -d /sys/class/net/$i/wireless ]; then printf '󰖩'; else printf '󰈀'; fi";
 
-static const char battery[]     = "cat /sys/class/power_supply/BAT*/capacity 2>/dev/null | head -n1";
+/* Nerd Font battery icon filled to the nearest 10% (charging set while charging),
+ * then capacity: the list holds 0%..100%, so shift away the levels below */
+static const char battery[]     = "b=$(ls -d /sys/class/power_supply/BAT* 2>/dev/null | head -n1); c=$(cat $b/capacity); \
+                                   if [ \"$(cat $b/status)\" = Charging ]; then set -- 󰢟 󰢜 󰂆 󰂇 󰂈 󰢝 󰂉 󰢞 󰂊 󰂋 󰂅; \
+                                   else set -- 󰂎 󰁺 󰁻 󰁼 󰁽 󰁾 󰁿 󰂀 󰂁 󰂂 󰁹; fi; \
+                                   shift $(( (c + 5) / 10 )); printf '%s %s%%' \"$1\" \"$c\"";
+
+/* draw in watts and hours left (to empty, or to full while charging); hidden at 0 W */
+static const char batpower[]    = "b=$(ls -d /sys/class/power_supply/BAT* 2>/dev/null | head -n1); \
+                                   awk -v s=\"$(cat $b/status)\" '{v[FILENAME]=$1} END { p=v[ARGV[1]]; if (p <= 0) exit; \
+                                   e = s == \"Charging\" ? v[ARGV[3]] - v[ARGV[2]] : v[ARGV[2]]; printf \"%.1fW/%.1fh\", p/1e6, e/p }' \
+                                   $b/power_now $b/energy_now $b/energy_full";
 
 static const struct arg args[] = {
 	/* function format          argument */
-  { ram_perc,     "ram %s%%  ",   NULL         },
-  { run_command,  "jauda=%s  ",   powerprofile },
-  { run_command,  "spilgt %s%%  ",light        },
-  { run_command,  "skaļ %s",      vol          },
-  { run_command,  "/%s  ",        mic          },
-  { run_command,  "bat %s%%  ", battery      },
-  { datetime,     "%s ",          "%H:%M:%S"   },
+  /* icons: Nerd Font glyphs (FantasqueSansM Nerd Font Propo is the bars' fallback font) */
+  { cpu_perc,     "  %s%%  ", NULL         },
+  { ram_perc,     " %s%%  ", NULL         },
+  { run_command,  "%s  ",          network      },
+  { run_command,  "%s  ",          powerprofile },
+  { run_command,  "%s  ",          battery      },
+  { run_command,  "%s ",           batpower     },
 };
